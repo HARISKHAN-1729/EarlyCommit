@@ -80,7 +80,7 @@ The Demo section's speech parts (4–5) also need `faster-whisper` and `gTTS`. I
 
 ---
 
-## 3. Checkpoints: get, unzip, connect
+## 3. Checkpoints: get, unzip, connect | if not going with COLAB
 
 The evaluation and the demo use two fine-tuned Laya checkpoints (about 400 MB each):
 
