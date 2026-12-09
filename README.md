@@ -66,9 +66,8 @@ The notebook never copies code: every cell calls a module in `src/earlycommit/`,
 
 1. **Open Colab** at colab.research.google.com and upload the notebook `demo_finetuning_evaluation.ipynb` (File → Upload notebook).
 2. **Choose a GPU:** Runtime → Change runtime type → GPU. An **A100** is best for fine-tuning; a **T4** works for evaluation and the demo but is slower. Evaluation parts A–B and Demo parts 1–2 also run without a GPU.
-3. **Upload `EarlyCommit.zip`** (this whole folder, zipped) to `/content` with the file panel on the left (folder icon → upload). Wait until the upload has finished.
-4. **Run the two setup cells at the top of the notebook.** *Setup cell 1* unzips the project to `/content/EarlyCommit`, moves there and sets the paths. *Setup cell 2* installs Laya.
-5. **Jump to any section**, in any order:
+3. **Run the cells in order** It will download everything automatically for you.
+
 
 | Goal | Notebook section | GPU | Checkpoints |
 |---|---|---|---|
