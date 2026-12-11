@@ -58,7 +58,7 @@ EarlyCommit/
     └── demo.py              demo videos (kinematic arm replay, not physics)
 ```
 
-The notebook never copies code: every cell calls a module in `src/earlycommit/`, as `python -m src.earlycommit.<module>` (run from the `EarlyCommit/` folder) or `python -m earlycommit.<module>` (with `PYTHONPATH=src`, which Setup cell 1 sets). Both forms run the same code.
+
 
 ---
 
