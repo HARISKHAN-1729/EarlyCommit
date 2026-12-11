@@ -1,5 +1,5 @@
 
-[![Hugging Face](https://img.shields.io/badge/🤗%20Hugging%20Face-Model-yellow)]([https://huggingface.co/username/model-name](https://huggingface.co/hariskhan1729/Earlycommit))
+[![Hugging Face](https://img.shields.io/badge/🤗%20Hugging%20Face-Model-yellow)](https://huggingface.co/hariskhan1729/Earlycommit) [![ArXiv]]()
 # EarlyCommit
 
 **Calibrated word-by-word commitment for robots acting before you finish speaking.**
