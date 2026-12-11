@@ -7,7 +7,7 @@ EarlyCommit lets a robot pick the object a person means *while the instruction i
 This repository contains the code, the result files behind every number in the paper, the two fine-tuned checkpoints, and one Colab notebook (`demo_finetuning_evaluation.ipynb`) that fine-tunes, evaluates and demos the tool.
 
 ---
-### Note: For DEMO Use the download the notebook and follow cell by cell and it will download everything you need, for development you can use the code in repo.
+
 ## Contents
 
 1. [Repository layout](#1-repository-layout)
