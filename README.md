@@ -84,36 +84,13 @@ The Demo section's speech parts (4–5) also need `faster-whisper` and `gTTS`. I
 
 The evaluation and the demo use two fine-tuned Laya checkpoints (about 400 MB each):
 
-| File | Model | Used by |
+| Folder | Model | Used by |
 |---|---|---|
-| `laya-earlycommit.zip` | Laya fine-tuned on template instructions | evaluation (run 1), latency benchmark |
-| `laya-earlycommit-aug.zip` | Laya fine-tuned with half the instructions rewritten with train-pool words | evaluation (runs 2 and 3), demo |
+| `laya-earlycommit` | Laya fine-tuned on template instructions | evaluation (run 1), latency benchmark |
+| `laya-earlycommit-aug` | Laya fine-tuned with half the instructions rewritten with train-pool words | evaluation (runs 2 and 3), demo |
 
 **Getting them.** The two checkpoints are included in `EarlyCommit/checkpoints/`, and the System Evaluation and Demo sections use whatever checkpoints are in that folder. If you fine-tune the models yourself (section 6), the new checkpoints are written to the same folder and are used from then on. If you instead have the checkpoints as zip files, follow the steps below.
 
-**Step 1: upload.** Large files are safest through Google Drive:
-1. Upload both zips to your Google Drive (drive.google.com) and wait until Drive shows them as fully uploaded.
-2. In the notebook, mount Drive and copy them into `checkpoints/`:
-   ```python
-   from google.colab import drive; drive.mount('/content/drive')
-   !cp /content/drive/MyDrive/laya-earlycommit.zip /content/drive/MyDrive/laya-earlycommit-aug.zip checkpoints/
-   ```
-   (The notebook contains this cell in System Evaluation part C, commented out. Remove the `#` to use it.)
-
-Uploading through the Colab file panel also works, but wait for the progress indicator to disappear. An interrupted upload gives a damaged zip (see section 11).
-
-**Step 2: unzip and check.** System Evaluation part C does this, and skips any checkpoint that is already in place. By hand:
-```bash
-python -m earlycommit.checkpoints --zip checkpoints/laya-earlycommit.zip     --name laya-earlycommit
-python -m earlycommit.checkpoints --zip checkpoints/laya-earlycommit-aug.zip --name laya-earlycommit-aug
-```
-This tests the zip, finds the model folder at any depth inside it, moves it to `checkpoints/<name>/` and checks the files. Expected output:
-```
-ready: checkpoints/laya-earlycommit -> ['encoder', 'model.safetensors', 'rl_agent_config.json', 'tokenizer']
-ready: checkpoints/laya-earlycommit-aug -> ['encoder', 'model.safetensors', 'rl_agent_config.json', 'tokenizer']
-```
-
-**Step 3: connect.** Every command takes the folder with `--repo`, for example `--repo checkpoints/laya-earlycommit-aug`. `judge.LayaJudge` loads a local folder with `laya.Agent(folder)`. Nothing else needs configuring.
 
 **Quick load test (GPU):**
 ```bash
