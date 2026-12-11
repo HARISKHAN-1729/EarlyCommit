@@ -1,7 +1,9 @@
+
+[![Hugging Face](https://img.shields.io/badge/🤗%20Hugging%20Face-Model-yellow)]([https://huggingface.co/username/model-name](https://huggingface.co/hariskhan1729/Earlycommit))
 # EarlyCommit
 
 **Calibrated word-by-word commitment for robots acting before you finish speaking.**
-[![Hugging Face](https://img.shields.io/badge/🤗%20Hugging%20Face-Model-yellow)]([https://huggingface.co/username/model-name](https://huggingface.co/hariskhan1729/Earlycommit))
+
 EarlyCommit lets a robot pick the object a person means *while the instruction is still being spoken*. After every recognised word, a fine-tuned text classifier (Laya) scores every object in the scene. The probabilities are temperature-calibrated, and the robot **commits** to the best object as soon as its probability reaches a threshold τ. Otherwise it **waits** for the next word, or **asks** which object is meant if the sentence ends without a commit.
 
 This repository contains the code, the result files behind every number in the paper, the two fine-tuned checkpoints, and one Colab notebook (`demo_finetuning_evaluation.ipynb`) that fine-tunes, evaluates and demos the tool.
