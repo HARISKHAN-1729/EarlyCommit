@@ -80,7 +80,7 @@ The Demo section's speech parts (4–5) also need `faster-whisper` and `gTTS`. I
 
 ---
 
-## 3. Checkpoints: get, unzip, connect | if not going with COLAB
+## 3. Checkpoints: get, connect | if not going with COLAB
 
 The evaluation and the demo use two fine-tuned Laya checkpoints (about 400 MB each):
 
@@ -90,7 +90,7 @@ The evaluation and the demo use two fine-tuned Laya checkpoints (about 400 MB ea
 | `laya-earlycommit-aug` | Laya fine-tuned with half the instructions rewritten with train-pool words | evaluation (runs 2 and 3), demo |
 
 **Getting them.** The two checkpoints are included in `EarlyCommit/checkpoints/`, and the System Evaluation and Demo sections use whatever checkpoints are in that folder. If you fine-tune the models yourself (section 6), the new checkpoints are written to the same folder and are used from then on. If you instead have the checkpoints as zip files, follow the steps below.
-
+You can get already trained checkpoints here [![Hugging Face](https://img.shields.io/badge/🤗%20Hugging%20Face-Model-yellow)]([https://huggingface.co/username/model-name](https://huggingface.co/hariskhan1729/Earlycommit))
 
 **Quick load test (GPU):**
 ```bash
