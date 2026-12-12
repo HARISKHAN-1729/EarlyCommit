@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarlyCommit: calibrated word-by-word commitment for robots</title>
+<meta name="description" content="A robot picks the object you mean while you are still speaking, and asks when it is not sure. Calibrated probabilities after every word, one threshold τ.">
+<meta property="og:title" content="EarlyCommit">
+<meta property="og:description" content="Calibrated word-by-word commitment for robots acting before you finish speaking.">
+<meta property="og:image" content="media/demo_main.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171717'/%3E%3Crect x='7' y='15' width='18' height='2' rx='1' fill='%23fafafa'/%3E%3Crect x='19' y='8' width='2' height='16' rx='1' fill='%23e0168a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafafa;
+    --card: #ffffff;
+    --raised: #f2f2f3;
+    --line: rgba(23, 23, 23, 0.08);
+    --line-strong: rgba(23, 23, 23, 0.14);
+    --text: #171717;
+    --text-2: #525252;
+    --text-3: #737373;
+    --accent: #c4007a;          /* the commit magenta from the demo videos, darkened for text */
+    --accent-mark: #e0168a;     /* same hue for thin marks */
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 400 16px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; }
+  ::selection { background: rgba(196, 0, 122, 0.14); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* ---------- header ---------- */
+  header.top { height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .mark { font: 600 16px/1 var(--sans); text-decoration: none; display: inline-flex; align-items: center; gap: 10px; letter-spacing: -0.01em; }
+  .mark svg { width: 18px; height: 18px; }
+  nav.links { display: flex; gap: 4px; font-size: 14px; }
+  nav.links a { color: var(--text-2); text-decoration: none; padding: 6px 10px; border-radius: 8px; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
+  nav.links a:hover { color: var(--text); background: var(--raised); }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 96px 0 0; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; align-items: end; }
+  .meta { font: 400 12px/16px var(--mono); color: var(--text-3); margin: 0 0 24px; }
+  h1 { font-weight: 500; font-size: 68px; line-height: 1.02; letter-spacing: -0.035em; margin: 0; }
+  .lede { font-size: 17px; line-height: 28px; color: var(--text-2); margin: 0 0 24px; }
+  .byline { font-size: 14px; color: var(--text); margin: 0 0 24px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    height: 44px; padding: 0 18px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px;
+    font: 500 15px/1 var(--sans); text-decoration: none; cursor: pointer; border: 0;
+    transition: background-color 160ms var(--ease), transform 120ms var(--ease);
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn-primary { background: var(--text); color: #fafafa; }
+  .btn-primary:hover { background: #2e2e2e; }
+  .btn-secondary { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .btn-secondary:hover { background: var(--raised); }
+
+  /* ---------- replay panel (moment 1) ---------- */
+  .panel-wrap { padding: 64px 0 96px; }
+  .panel {
+    background: var(--card); border-radius: 16px;
+    box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.05);
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  .status { font: 400 12px/16px var(--mono); color: var(--text-3); display: flex; align-items: center; gap: 12px; white-space: nowrap; min-width: 0; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: #d4d4d4; flex: none; transition: background-color 200ms var(--ease); }
+  .panel.listening .live { background: var(--text); }
+  .panel.committed .live { background: var(--accent-mark); }
+  .status b { font-weight: 400; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+  .panel.committed .status b { color: var(--accent); }
+  .btn-quiet {
+    height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: transparent; cursor: pointer;
+    font: 500 13px/1 var(--sans); color: var(--text-2); display: inline-flex; align-items: center; gap: 6px;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .btn-quiet:hover { background: var(--raised); color: var(--text); }
+  .btn-quiet svg { width: 16px; height: 16px; }
+
+  .panel-body { padding: 32px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; }
+  .panel-body svg.table { width: 100%; height: auto; display: block; }
+  #ring { opacity: 0; transition: opacity 300ms var(--ease); }
+  #reach { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 480ms var(--ease); }
+  .committed #ring { opacity: 1; }
+  .committed #reach { stroke-dashoffset: 0; }
+
+  .transcript { font: 400 20px/28px var(--mono); margin: 0 0 28px; min-height: 28px; letter-spacing: -0.01em; }
+  .transcript span { color: #d4d4d4; transition: color 200ms var(--ease); position: relative; }
+  .transcript span.on { color: var(--text); }
+  .transcript span::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 2px; border-radius: 1px;
+    background: var(--accent-mark); transform: scaleX(0); transform-origin: left; transition: transform 360ms var(--ease);
+  }
+  .transcript span.commit::after { transform: scaleX(1); }
+
+  .bars { display: grid; gap: 14px; position: relative; margin-bottom: 24px; }
+  .bar-row { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: 13px; line-height: 16px; }
+  .bar-row .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .bar-row .who em { font-style: normal; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3); }
+  .bar-row .val { font: 400 12px/16px var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--raised); }
+  .fill { position: absolute; inset: 0; border-radius: 3px; background: #404040; transform-origin: left; transform: scaleX(0); transition: transform 300ms var(--ease), background-color 300ms var(--ease); }
+  .fill.hit { background: var(--accent-mark); }
+  .tau { position: absolute; left: 90%; top: -5px; width: 1px; height: 16px; background: var(--accent-mark); }
+  .tau-label { position: absolute; left: 90%; top: 14px; transform: translateX(-50%); font: 400 12px/16px var(--mono); color: var(--accent); white-space: nowrap; }
+
+  /* time ruler: the signature */
+  .ruler { padding: 0 32px 28px; }
+  .ruler svg { width: 100%; height: 72px; display: block; overflow: visible; }
+  .ruler text { font: 400 11px var(--mono); fill: var(--text-3); }
+  .ruler .w { font-size: 12px; fill: var(--text-2); }
+  .ruler .c { fill: var(--accent); }
+  #playhead { transition: none; }
+
+  .caption { font-size: 13px; line-height: 20px; color: var(--text-3); margin: 16px 0 0; max-width: 52rem; }
+
+  /* ---------- sections ---------- */
+  section { padding: 96px 0; border-top: 1px solid var(--line); }
+  h2 { font-weight: 500; font-size: 32px; line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; }
+  .prose p { color: var(--text-2); margin: 0 0 16px; max-width: 40rem; }
+  .prose p:last-child { margin-bottom: 0; }
+  .prose strong { font-weight: 500; color: var(--text); }
+
+  .rule { margin: 32px 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--card); }
+  .rule > div { display: grid; grid-template-columns: 96px 1fr; gap: 16px; padding: 16px 20px; align-items: baseline; }
+  .rule > div + div { border-top: 1px solid var(--line); }
+  .rule dt { font: 500 15px/22px var(--sans); }
+  .rule dd { margin: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+  .rule dt.c { color: var(--accent); }
+
+  /* demos */
+  .demos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; margin-top: 48px; }
+  .demos .main { grid-column: 1 / -1; }
+  figure { margin: 0; }
+  .frame { border-radius: 12px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.05); }
+  .frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #fff; }
+  figcaption { font-size: 13px; line-height: 20px; color: var(--text-2); margin-top: 12px; }
+  figcaption span { color: var(--text-3); }
+
+  /* results chart (moment 2) */
+  .chart { margin-top: 48px; background: var(--card); border-radius: 16px; padding: 32px; box-shadow: inset 0 0 0 1px var(--line); }
+  .chart-head { display: flex; justify-content: space-between; gap: 24px; align-items: baseline; margin-bottom: 28px; }
+  .chart-head h3 { font: 500 15px/22px var(--sans); margin: 0; }
+  .chart-head p { font: 400 12px/16px var(--mono); color: var(--text-3); margin: 0; white-space: nowrap; }
+  .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+  .group h4 { font: 500 13px/20px var(--sans); color: var(--text-2); margin: 0 0 16px; }
+  .crow { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; margin-bottom: 16px; }
+  .crow:last-child { margin-bottom: 0; }
+  .crow .j { font-size: 13px; line-height: 16px; color: var(--text-2); }
+  .crow .v { font: 400 12px/16px var(--mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .crow .v b { font-weight: 500; color: var(--text); }
+  .crow .t { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+  .crow .t i { display: block; height: 100%; border-radius: 4px; background: #d4d4d4; }
+  .crow.l .t i { background: #737373; }
+  .crow.a .j { color: var(--text); }
+  .crow.a .t i { background: var(--accent-mark); }
+  .chart-note { font-size: 13px; line-height: 20px; color: var(--text-3); margin: 28px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 24px; }
+  .stat { padding: 20px 0 0; border-top: 1px solid var(--line-strong); }
+  .stat .fig { font: 500 32px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; margin-bottom: 12px; }
+  .stat .fig.k { color: var(--accent); }
+  .stat p { font-size: 13px; line-height: 20px; color: var(--text-2); margin: 0; }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  table.cmp th, table.cmp td { padding: 12px 20px; text-align: left; border-bottom: 1px solid var(--line); }
+  table.cmp tr:last-child td { border-bottom: 0; }
+  table.cmp thead th { font: 500 13px/20px var(--sans); color: var(--text-2); background: var(--raised); }
+  table.cmp td { color: var(--text-2); }
+  table.cmp td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--text); font-size: 13px; }
+  table.cmp th.n { text-align: right; }
+  table.cmp td.n.good { color: var(--accent); }
+
+  pre { margin: 0; padding: 20px 24px; border-radius: 12px; background: #171717; color: #ededed; font: 400 13px/22px var(--mono); overflow-x: auto; }
+  pre .ok { color: #f08cc6; }
+  .code-block { position: relative; }
+  .copy {
+    position: absolute; top: 12px; right: 12px; height: 28px; padding: 0 10px; border-radius: 6px; border: 0; cursor: pointer;
+    background: rgba(255, 255, 255, 0.08); color: #a1a1a6; font: 500 12px/1 var(--sans);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .copy:hover { background: rgba(255, 255, 255, 0.14); color: #ededed; }
+
+  .limits { font-size: 15px; line-height: 24px; color: var(--text-2); }
+  .limits ul { padding-left: 20px; margin: 0; }
+  .limits li { margin-bottom: 8px; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; font-size: 13px; color: var(--text-3); display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer a { color: var(--text-2); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  /* one entrance */
+  .rise { opacity: 0; transform: translateY(8px); animation: rise 480ms var(--ease) forwards; }
+  .rise.d1 { animation-delay: 80ms; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rise { animation: none; opacity: 1; transform: none; }
+    * { transition-duration: 0ms !important; }
+  }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 64px; }
+    h1 { font-size: 56px; }
+    .panel-body { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .groups { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 0 20px; }
+    h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.03em; }
+    h2 { font-size: 26px; }
+    section { padding: 64px 0; }
+    nav.links a { padding: 6px 8px; }
+    .panel-wrap { padding: 48px 0 64px; }
+    .panel-head { padding: 12px 16px; }
+    .panel-body { padding: 20px; }
+    .ruler { padding: 0 20px 20px; }
+    .ruler .w, .ruler .minor, .ruler .b { display: none; }
+    .transcript { font-size: 16px; line-height: 26px; }
+    .demos { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .chart { padding: 20px; }
+    .chart-head { flex-direction: column; gap: 4px; }
+    .chart-head p { white-space: normal; }
+    .rule > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    table.cmp th, table.cmp td { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="#" aria-label="EarlyCommit, top of page">
+      <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="8" width="16" height="2" rx="1" fill="#171717"/><rect x="11" y="2" width="2" height="14" rx="1" fill="#e0168a"/></svg>
+      EarlyCommit
+    </a>
+    <nav class="links" aria-label="Project links">
+      <a href="https://arxiv.org/abs/2610.20531">Paper</a>
+      <a href="https://github.com/HARISKHAN-1729/EarlyCommit">Code</a>
+      <a href="https://huggingface.co/hariskhan1729/Earlycommit">Model</a>
+    </nav>
+  </header>
+
+  <!-- ================= hero ================= -->
+  <div class="hero rise">
+    <div>
+      <p class="meta">arXiv 2610.20531 · cs.RO · October 2026</p>
+      <h1>Robots that act before you finish speaking</h1>
+    </div>
+    <div>
+      <p class="lede">After every recognised word, EarlyCommit scores each object on the table. The robot commits once one object is likely enough, keeps listening when none is, and asks which one you mean if the sentence ends without a clear answer.</p>
+      <p class="byline">Muhammad Haris Khan</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://arxiv.org/abs/2610.20531">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+          Read the paper
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/HARISKHAN-1729/EarlyCommit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+          Code
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= replay panel ================= -->
+  <figure class="panel-wrap rise d1">
+    <div class="panel" id="replay">
+      <div class="panel-head">
+        <div class="status"><span class="live" aria-hidden="true"></span><span class="num" id="clock">0.00 s</span><b id="state">waiting for speech</b></div>
+        <button class="btn-quiet" id="again" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Replay
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <svg class="table" viewBox="-34 -24 68 53" role="img" aria-label="Top-down view of the table: a white cup at the left front, a red cup in the middle front, a white bottle in the middle back, a red cup at the left back and a black bottle at the right back. The robot stands at the front edge.">
+          <rect x="-32" y="-22" width="64" height="44" rx="1.4" fill="#e9dcc4" stroke="#9c8660" stroke-width="0.35"/>
+          <g transform="translate(-16.1 -11.8)"><circle r="2.8" fill="#d62728" stroke="#555" stroke-width="0.22"/><circle r="1.6" fill="rgba(0,0,0,0.2)"/><rect x="2.5" y="-0.8" width="1.3" height="1.6" fill="#d62728" stroke="#555" stroke-width="0.22"/></g>
+          <g transform="translate(-3.8 -5)"><rect x="-1.3" y="-2.5" width="2.6" height="6" fill="#f7f7f7" stroke="#555" stroke-width="0.22"/><rect x="-0.6" y="-4.3" width="1.2" height="1.8" fill="#f7f7f7" stroke="#555" stroke-width="0.22"/></g>
+          <g transform="translate(22.8 -11)"><rect x="-1.3" y="-2.5" width="2.6" height="6" fill="#222" stroke="#555" stroke-width="0.22"/><rect x="-0.6" y="-4.3" width="1.2" height="1.8" fill="#222" stroke="#555" stroke-width="0.22"/></g>
+          <g transform="translate(-18.8 13.7)"><circle r="2.8" fill="#f7f7f7" stroke="#555" stroke-width="0.22"/><circle r="1.6" fill="rgba(0,0,0,0.12)"/><rect x="2.5" y="-0.8" width="1.3" height="1.6" fill="#f7f7f7" stroke="#555" stroke-width="0.22"/></g>
+          <g transform="translate(0.6 8.9)"><circle r="2.8" fill="#d62728" stroke="#555" stroke-width="0.22"/><circle r="1.6" fill="rgba(0,0,0,0.2)"/><rect x="2.5" y="-0.8" width="1.3" height="1.6" fill="#d62728" stroke="#555" stroke-width="0.22"/></g>
+          <circle id="ring" cx="0.6" cy="8.9" r="4.6" fill="none" stroke="#e0168a" stroke-width="0.5"/>
+          <path id="reach" d="M0 24.6 L0.55 13.6" pathLength="1" stroke="#e0168a" stroke-width="0.6" stroke-linecap="round" fill="none"/>
+          <circle cx="0" cy="26" r="2.4" fill="#404040"/>
+        </svg>
+
+        <div>
+          <p class="transcript" id="transcript" aria-label="grab the red cup in the middle please"></p>
+          <div class="bars" id="bars"></div>
+        </div>
+      </div>
+
+      <div class="ruler">
+        <svg id="ruler" viewBox="0 0 1000 72" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <figcaption class="caption">The speech demo from the repository, replayed at its real timing. “Grab the red cup in the middle please” is spoken by text-to-speech and streamed through Whisper; each word appears when Whisper releases it. The fine-tuned judge commits after “middle” at 2.79 s, while the audio is still playing. A robot that waits for the last word decides at 3.41 s.</figcaption>
+  </figure>
+</div>
+
+<!-- ================= method ================= -->
+<section id="method">
+  <div class="wrap split">
+    <div><h2>One rule, checked after every word</h2></div>
+    <div class="prose">
+      <p>A fine-tuned text classifier, Laya, reads the words heard so far and gives every object in the scene a probability. EarlyCommit rescales those probabilities with a single temperature <span class="num">T</span> and compares the best one with a threshold <span class="num">τ</span> that you choose.</p>
+      <dl class="rule">
+        <div><dt class="c">Commit</dt><dd>The top object’s calibrated probability reaches <span class="num">τ</span>. The arm starts moving while you are still talking.</dd></div>
+        <div><dt>Wait</dt><dd>No object is there yet. Listen to the next word.</dd></div>
+        <div><dt>Ask</dt><dd>The sentence ended and nothing reached <span class="num">τ</span>. “Which one do you mean?”</dd></div>
+      </dl>
+      <p><strong>τ is the risk you accept.</strong> At <span class="num">τ = 0.9</span> you accept roughly a one-in-ten chance of a wrong pick each time the robot acts. That only holds if the probabilities mean what they say, so <span class="num">T</span> is fitted on word variation the model never trained on.</p>
+      <p><strong>The labels come for free.</strong> A scene and instruction generator knows, after every word, which objects are still possible. Every prefix becomes a training example whose label is spread evenly over those objects, so the model learns to stay unsure while a sentence is still unsure.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= demos ================= -->
+<section id="demos">
+  <div class="wrap">
+    <div class="split">
+      <div><h2>Side by side with a robot that waits</h2></div>
+      <div class="prose"><p>Each video runs the same judge and the same <span class="num">τ</span> twice. On the left the arm acts on EarlyCommit’s decision; on the right it waits for the whole instruction. The bars show the calibrated probability of each object after every word. These are kinematic replays of the judge’s decisions, not physics simulations.</p></div>
+    </div>
+    <div class="demos">
+      <figure class="main">
+        <div class="frame"><video src="media/demo_main.mp4" poster="media/demo_main.png" controls muted loop playsinline preload="metadata"></video></div>
+        <figcaption>“Pick up the blue cup at the front, the one I mean” <span>· commits on “cup”, word 5 of 12</span></figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><video src="media/demo_synonym.mp4" poster="media/demo_synonym.png" controls muted loop playsinline preload="metadata"></video></div>
+        <figcaption>Unseen words: “azure mug” <span>· waits until “front”, word 8 of 12, and is still right</span></figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><video src="media/demo_ambiguous.mp4" poster="media/demo_ambiguous.png" controls muted loop playsinline preload="metadata"></video></div>
+        <figcaption>“Grab the green ball”, with two green balls <span>· neither arm moves, both ask</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= results ================= -->
+<section id="results">
+  <div class="wrap">
+    <div class="split">
+      <div><h2>On words it never saw in training</h2></div>
+      <div class="prose"><p>The test instructions are rewritten with synonyms and speech-recognition slips taken from a word pool that neither training nor calibration ever touched. Keyword matching stays safe but stops committing. The fine-tuned judge, trained with augmentation from a separate pool, keeps committing early and keeps its mistakes rare.</p></div>
+    </div>
+
+    <div class="chart" role="figure" aria-label="Correct commits on unseen words at tau 0.9">
+      <div class="chart-head">
+        <h3>Correct commits, unseen words, τ = 0.9</h3>
+        <p>% of 1,250 instructions · wrong commits beside</p>
+      </div>
+      <div class="groups">
+        <div class="group">
+          <h4>Unseen synonyms</h4>
+          <div class="crow"><span class="j">Keyword matching</span><span class="v"><b>47.1</b> · 0.0</span><span class="t"><i style="width:47.1%"></i></span></div>
+          <div class="crow l"><span class="j">Laya</span><span class="v"><b>60.8</b> · 3.8</span><span class="t"><i style="width:60.8%"></i></span></div>
+          <div class="crow a"><span class="j">Laya + augmentation</span><span class="v"><b>76.9</b> · 3.9</span><span class="t"><i style="width:76.9%"></i></span></div>
+        </div>
+        <div class="group">
+          <h4>Unseen recognition slips</h4>
+          <div class="crow"><span class="j">Keyword matching</span><span class="v"><b>30.2</b> · 0.0</span><span class="t"><i style="width:30.2%"></i></span></div>
+          <div class="crow l"><span class="j">Laya</span><span class="v"><b>39.3</b> · 1.6</span><span class="t"><i style="width:39.3%"></i></span></div>
+          <div class="crow a"><span class="j">Laya + augmentation</span><span class="v"><b>56.4</b> · 3.9</span><span class="t"><i style="width:56.4%"></i></span></div>
+        </div>
+        <div class="group">
+          <h4>All combined</h4>
+          <div class="crow"><span class="j">Keyword matching</span><span class="v"><b>30.2</b> · 0.0</span><span class="t"><i style="width:30.2%"></i></span></div>
+          <div class="crow l"><span class="j">Laya</span><span class="v"><b>41.6</b> · 3.3</span><span class="t"><i style="width:41.6%"></i></span></div>
+          <div class="crow a"><span class="j">Laya + augmentation</span><span class="v"><b>59.0</b> · 5.0</span><span class="t"><i style="width:59%"></i></span></div>
+        </div>
+      </div>
+      <p class="chart-note">On clean template instructions all three commit correctly on 99.8–100% of them. Instructions with no unique target are scored separately as false commits.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="fig k">1.6–2×</div><p>as many correct commits as keyword matching on unseen words</p></div>
+      <div class="stat"><div class="fig">≥ 92%</div><p>accuracy when it commits on unseen words, τ = 0.9</p></div>
+      <div class="stat"><div class="fig">0.79 s</div><p>mean head start on clean instructions, before the sentence ends</p></div>
+      <div class="stat"><div class="fig">31.6 ms</div><p>per word, median, on a laptop RTX 3060, well inside the ~300 ms it takes to say one</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= calibration ================= -->
+<section id="calibration">
+  <div class="wrap split">
+    <div><h2>Where you fit the temperature matters</h2></div>
+    <div class="prose">
+      <p>Fit <span class="num">T</span> on the same kind of word variation the model was trained on, and it looks competent there and turns overconfident on anything new. Fit it on a held-out pool of words, and the probabilities leave room for language it has never heard. Same model, same <span class="num">τ</span>, all unseen variation combined:</p>
+      <table class="cmp" style="margin: 24px 0 0">
+        <thead><tr><th>Temperature fitted on</th><th class="n">Training words</th><th class="n">Held-out words</th></tr></thead>
+        <tbody>
+          <tr><td>Temperature <span class="num">T</span></td><td class="n">0.61</td><td class="n">5.29</td></tr>
+          <tr><td>Accuracy at commit</td><td class="n">0.81</td><td class="n good">0.92</td></tr>
+          <tr><td>Wrong commits</td><td class="n">15.2%</td><td class="n good">5.0%</td></tr>
+          <tr><td>False commits when ambiguous</td><td class="n">15.2%</td><td class="n good">4.0%</td></tr>
+          <tr><td>Calibration error</td><td class="n">0.070</td><td class="n good">0.026</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================= reproduce ================= -->
+<section id="code">
+  <div class="wrap split">
+    <div><h2>Check every number in a minute</h2></div>
+    <div class="prose">
+      <p>The repository ships the three result files behind the paper. One command rebuilds every table, figure and headline number on a CPU and checks each against the paper. Fine-tuning, the full evaluation and the demos run from a single Colab notebook.</p>
+      <div class="code-block" style="margin-top: 24px">
+<pre id="repro"><code>git clone https://github.com/HARISKHAN-1729/EarlyCommit
+cd EarlyCommit &amp;&amp; pip install -r requirements.txt
+export PYTHONPATH=src
+python -m earlycommit.paper --results results --out paper_outputs
+<span class="ok">11/11 checks pass</span></code></pre>
+        <button class="copy" type="button" data-copy="repro">Copy</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= scope ================= -->
+<section id="scope">
+  <div class="wrap split">
+    <div><h2>What it is not</h2></div>
+    <div class="limits">
+      <ul>
+        <li><span class="num">τ</span> is a calibrated heuristic, not a safety certification and not a finite-sample guarantee. Keep the robot’s physical safety layers.</li>
+        <li>The evaluation uses templated tabletop instructions with simulated recognition slips. There is no user study and no physical robot.</li>
+        <li>Refit the temperature for new speakers or vocabularies, on variation that was not used in training.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= cite ================= -->
+<section id="cite">
+  <div class="wrap split">
+    <div><h2>Cite</h2></div>
+    <div class="code-block">
+<pre id="bib"><code>@misc{khan2026earlycommit,
+  title         = {EarlyCommit: Calibrated Word-by-Word Commitment
+                   for Robots Acting Before You Finish Speaking},
+  author        = {Khan, Muhammad Haris},
+  year          = {2026},
+  eprint        = {2610.20531},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO}
+}</code></pre>
+      <button class="copy" type="button" data-copy="bib">Copy</button>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>Muhammad Haris Khan · 2026</span>
+    <span><a href="https://github.com/HARISKHAN-1729/EarlyCommit">Code</a> under Apache 2.0 · <a href="https://arxiv.org/abs/2610.20531">Paper</a> under CC BY 4.0</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // Logged demo run: scene seed 3, Laya + augmentation, T = 5.29, tau = 0.9.
+  // Word release times come from streaming Whisper (hop time + decode latency).
+  const WORDS = ["grab", "the", "red", "cup", "in", "the", "middle", "please"];
+  const AVAIL = [1.401, 1.701, 2.022, 2.022, 2.638, 2.638, 2.638, 3.262];
+  const AUDIO_START = 0.3, AUDIO_END = 2.89;   // 0.3 s of leading silence, 2.89 s file
+  const JUDGE = 0.15;                          // median judge latency per word in that run
+  const TAU = 0.9;
+  const OBJS = [
+    { name: "white cup",    where: "left front",   color: "#f7f7f7" },
+    { name: "red cup",      where: "middle front", color: "#d62728" },
+    { name: "white bottle", where: "middle back",  color: "#f7f7f7" },
+    { name: "red cup",      where: "left back",    color: "#d62728" },
+    { name: "black bottle", where: "right back",   color: "#222222" },
+  ];
+  const U = [0.20, 0.20, 0.20, 0.20, 0.20];
+  const RED = [0.002, 0.497, 0.002, 0.497, 0.002];
+  const MID = [0.004, 0.984, 0.004, 0.004, 0.004];
+  const PROBS = [U, U, RED, RED, RED, RED, MID, MID];
+  const COMMIT = 6;
+  const T_COMMIT = AVAIL[COMMIT] + JUDGE;            // 2.79 s
+  const T_BASE = AVAIL[AVAIL.length - 1] + JUDGE;    // 3.41 s, a robot that waits
+  const END = 4.0;
+
+  const panel = document.getElementById("replay");
+  const tx = document.getElementById("transcript");
+  const bars = document.getElementById("bars");
+  const clock = document.getElementById("clock");
+  const state = document.getElementById("state");
+
+  // transcript
+  const spans = WORDS.map((w, i) => {
+    const s = document.createElement("span");
+    s.textContent = w;
+    tx.appendChild(s);
+    if (i < WORDS.length - 1) tx.appendChild(document.createTextNode(" "));
+    return s;
+  });
+
+  // probability bars
+  const fills = [], vals = [];
+  OBJS.forEach((o, k) => {
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    row.innerHTML =
+      `<span class="who"><span class="dot" style="background:${o.color}"></span>${o.name} <em>${o.where}</em></span>` +
+      `<span class="val">0.20</span><span class="track"><span class="fill"></span><span class="tau"></span>` +
+      (k === OBJS.length - 1 ? `<span class="tau-label">τ 0.9</span>` : "") + `</span>`;
+    bars.appendChild(row);
+    fills.push(row.querySelector(".fill"));
+    vals.push(row.querySelector(".val"));
+  });
+
+  // time ruler: 0 to 3.6 s
+  const R = document.getElementById("ruler");
+  const SPAN = 3.6, X = t => (t / SPAN) * 1000, AXIS = 44;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text) n.textContent = text;
+    R.appendChild(n); return n;
+  };
+  el("rect", { x: X(AUDIO_START), y: AXIS - 3, width: X(AUDIO_END) - X(AUDIO_START), height: 6, rx: 3, fill: "#e8e8e9" });
+  el("text", { x: X(AUDIO_START), y: AXIS - 14, "text-anchor": "start" }, "speech");
+  el("line", { x1: 0, x2: 1000, y1: AXIS, y2: AXIS, stroke: "rgba(23,23,23,0.14)", "vector-effect": "non-scaling-stroke" });
+  for (let s = 0; s <= 3.5; s += 0.5) {
+    el("line", { x1: X(s), x2: X(s), y1: AXIS, y2: AXIS + 5, stroke: "rgba(23,23,23,0.3)", "vector-effect": "non-scaling-stroke" });
+    el("text", { x: X(s), y: AXIS + 20, "text-anchor": s === 0 ? "start" : "middle", class: Number.isInteger(s) ? "" : "minor" }, `${s.toFixed(1)} s`);
+  }
+  const groups = [[1.401, "grab", "middle"], [1.701, "the", "middle"], [2.022, "red cup", "middle"],
+                  [2.638, "in the middle", "end"], [3.262, "please", "middle"]];
+  const wordMarks = groups.map(([t, w, anchor]) => {
+    const g = document.createElementNS(NS, "g"); R.appendChild(g);
+    g.style.opacity = 0.25; g.style.transition = "opacity 200ms cubic-bezier(0.22, 1, 0.36, 1)";
+    const l = document.createElementNS(NS, "line");
+    Object.entries({ x1: X(t), x2: X(t), y1: AXIS - 8, y2: AXIS, stroke: "#525252", "vector-effect": "non-scaling-stroke" }).forEach(([k, v]) => l.setAttribute(k, v));
+    const tt = document.createElementNS(NS, "text");
+    Object.entries({ x: X(t), y: AXIS - 14, "text-anchor": anchor, class: "w" }).forEach(([k, v]) => tt.setAttribute(k, v));
+    tt.textContent = w; g.append(l, tt);
+    return [t, g];
+  });
+  const commitMark = el("g", {});
+  commitMark.style.opacity = 0; commitMark.style.transition = "opacity 300ms cubic-bezier(0.22, 1, 0.36, 1)";
+  [["line", { x1: X(T_COMMIT), x2: X(T_COMMIT), y1: 4, y2: AXIS + 5, stroke: "#e0168a", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }],
+   ["text", { x: X(T_COMMIT) - 6, y: 12, "text-anchor": "end", class: "c" }, "commits 2.79 s"]].forEach(([tag, a, txt]) => {
+    const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (txt) n.textContent = txt; commitMark.appendChild(n);
+  });
+  const baseMark = el("g", {});
+  baseMark.style.opacity = 0; baseMark.style.transition = "opacity 300ms cubic-bezier(0.22, 1, 0.36, 1)";
+  [["line", { x1: X(T_BASE), x2: X(T_BASE), y1: 4, y2: AXIS + 5, stroke: "#737373", "stroke-dasharray": "3 3", "vector-effect": "non-scaling-stroke" }],
+   ["text", { x: X(T_BASE) - 6, y: 12, "text-anchor": "end", class: "b" }, "waits 3.41 s"]].forEach(([tag, a, txt]) => {
+    const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (txt) n.textContent = txt; baseMark.appendChild(n);
+  });
+  const head = el("line", { id: "playhead", x1: 0, x2: 0, y1: AXIS - 10, y2: AXIS + 5, stroke: "#171717", "vector-effect": "non-scaling-stroke" });
+
+  // the text in a stretched SVG would distort, so counter-scale it to the rendered width
+  function fixText() {
+    const s = R.getBoundingClientRect().width / 1000;
+    R.querySelectorAll("text").forEach(t => {
+      const x = +t.getAttribute("x");
+      t.setAttribute("transform", `translate(${x} 0) scale(${1 / s} 1) translate(${-x} 0)`);
+    });
+  }
+  fixText();
+  window.addEventListener("resize", fixText);
+
+  let shownJudged = -1;
+  function render(t) {
+    spans.forEach((s, i) => s.classList.toggle("on", AVAIL[i] <= t));
+    wordMarks.forEach(([wt, g]) => (g.style.opacity = wt <= t ? 1 : 0.25));
+    const judged = AVAIL.filter(a => a + JUDGE <= t).length;
+    if (judged !== shownJudged) {
+      shownJudged = judged;
+      const p = judged ? PROBS[judged - 1] : U;
+      p.forEach((v, i) => {
+        fills[i].style.transform = `scaleX(${v})`;
+        fills[i].classList.toggle("hit", v >= TAU);
+        vals[i].textContent = v.toFixed(2);
+      });
+    }
+    const committed = t >= T_COMMIT;
+    panel.classList.toggle("committed", committed);
+    panel.classList.toggle("listening", !committed && t >= AUDIO_START);
+    spans[COMMIT].classList.toggle("commit", committed);
+    commitMark.style.opacity = committed ? 1 : 0;
+    baseMark.style.opacity = t >= T_BASE ? 1 : 0;
+    state.textContent = committed ? "committed · red cup, middle front" : t >= AUDIO_START ? "listening" : "waiting for speech";
+    const ct = Math.min(t, T_BASE);
+    clock.textContent = `${ct.toFixed(2)} s`;
+    head.setAttribute("x1", X(ct)); head.setAttribute("x2", X(ct));
+  }
+
+  let raf = 0;
+  function play() {
+    cancelAnimationFrame(raf);
+    shownJudged = -1;
+    const t0 = performance.now();
+    const step = now => {
+      const t = (now - t0) / 1000;
+      render(t);
+      if (t < END) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) render(END);
+  else {
+    render(0);
+    const io = new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) { io.disconnect(); setTimeout(play, 300); }
+    }, { threshold: 0.4 });
+    io.observe(panel);
+  }
+  document.getElementById("again").addEventListener("click", () => reduced ? render(END) : play());
+
+  // Demo videos play muted while on screen, and pause when scrolled away.
+  if (!reduced) {
+    const vio = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) e.target.play().catch(() => {});
+      else e.target.pause();
+    }), { threshold: 0.5 });
+    document.querySelectorAll(".demos video").forEach(v => vio.observe(v));
+  }
+
+  document.querySelectorAll("[data-copy]").forEach(b => {
+    b.addEventListener("click", async () => {
+      const text = document.getElementById(b.dataset.copy).innerText.replace(/\n11\/11 checks pass$/, "");
+      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+      catch { b.textContent = "Select and copy"; }
+      setTimeout(() => (b.textContent = "Copy"), 1600);
+    });
+  });
+})();
+</script>
+</body>
+</html>
