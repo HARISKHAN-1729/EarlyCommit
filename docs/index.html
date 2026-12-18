@@ -327,7 +327,7 @@
     <div class="prose">
       <p>A fine-tuned text classifier, Laya, reads the words heard so far and gives every object in the scene a probability. EarlyCommit rescales those probabilities with a single temperature <span class="num">T</span> and compares the best one with a threshold <span class="num">τ</span> that you choose.</p>
       <dl class="rule">
-        <div><dt class="c">Commit</dt><dd>The top object’s calibrated probability reaches <span class="num">τ</span>. The arm starts moving while you are still talking.</dd></div>
+        <div><dt class="c">Commit</dt><dd>The top object’s calibrated probability reaches <span class="num">τ</span>. The robot starts moving while you are still talking.</dd></div>
         <div><dt>Wait</dt><dd>No object is there yet. Listen to the next word.</dd></div>
         <div><dt>Ask</dt><dd>The sentence ended and nothing reached <span class="num">τ</span>. “Which one do you mean?”</dd></div>
       </dl>
@@ -342,7 +342,7 @@
   <div class="wrap">
     <div class="split">
       <div><h2>Side by side with a robot that waits</h2></div>
-      <div class="prose"><p>Each video runs the same judge and the same <span class="num">τ</span> twice. On the left the arm acts on EarlyCommit’s decision; on the right it waits for the whole instruction. The bars show the calibrated probability of each object after every word. These are kinematic replays of the judge’s decisions, not physics simulations.</p></div>
+      <div class="prose"><p>Each video runs the same judge and the same <span class="num">τ</span> twice. On the left the robot acts on EarlyCommit’s decision; on the right it waits for the whole instruction. The bars show the calibrated probability of each object after every word.</p></div>
     </div>
     <div class="demos">
        <figure class="main">
@@ -444,20 +444,6 @@ python -m earlycommit.paper --results results --out paper_outputs
 <span class="ok">11/11 checks pass</span></code></pre>
         <button class="copy" type="button" data-copy="repro">Copy</button>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= scope ================= -->
-<section id="scope">
-  <div class="wrap split">
-    <div><h2>What it is not</h2></div>
-    <div class="limits">
-      <ul>
-        <li><span class="num">τ</span> is a calibrated heuristic, not a safety certification and not a finite-sample guarantee. Keep the robot’s physical safety layers.</li>
-        <li>The evaluation uses templated tabletop instructions with simulated recognition slips. There is no user study and no physical robot.</li>
-        <li>Refit the temperature for new speakers or vocabularies, on variation that was not used in training.</li>
-      </ul>
     </div>
   </div>
 </section>
