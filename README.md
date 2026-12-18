@@ -244,19 +244,6 @@ All commands are run from `EarlyCommit/` with `PYTHONPATH=src` (and `USE_TF=0` f
 All randomness is seeded (scenes and instructions: seed per split; augmentation: seed + 1000; evaluation perturbations: 11; benchmark prefixes: 7), so data is identical across machines.
 
 ---
-
-## 10. Where each paper number comes from
-
-| Paper item | Source |
-|---|---|
-| Table 1, Figure 3, bar chart in Figure 2 | `results/final_noaug.json` (keyword, Laya) and `results/final_aug.json` (Laya + aug.), τ = 0.9 |
-| Table 2 | `results/final_aug_trainpool.json` vs `results/final_aug.json`, condition "all combined" |
-| Figure 4 | calibration bins in all three result files, condition "all combined" |
-| T = 5.29 and T = 0.61 | the `temperatures` field of the result files |
-| Confidence intervals, 1.6–2× ratio, lower bounds, time saved | computed by `python -m earlycommit.paper` from raw counts |
-| Latency 31.6 / 38.3 ms | `python -m earlycommit.bench` on a laptop RTX 3060 |
-| 44% before fine-tuning | printed by `python -m earlycommit.train` before training |
-
 ---
 
 ## 11. Troubleshooting
