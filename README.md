@@ -22,9 +22,8 @@ This repository contains the code, the result files behind every number in the p
 7. [Demo videos](#7-demo-videos)
 8. [Running outside Colab](#8-running-outside-colab)
 9. [Command reference](#9-command-reference)
-10. [Where each paper number comes from](#10-where-each-paper-number-comes-from)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Licence, maintenance and responsible use](#12-licence-maintenance-and-responsible-use)
+10. [Troubleshooting](#11-troubleshooting)
+11. [Licence, maintenance and responsible use](#12-licence-maintenance-and-responsible-use)
 
 ---
 
@@ -246,7 +245,7 @@ All randomness is seeded (scenes and instructions: seed per split; augmentation:
 ---
 ---
 
-## 11. Troubleshooting
+## 10. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -263,7 +262,7 @@ All randomness is seeded (scenes and instructions: seed per split; augmentation:
 
 ---
 
-## 12. Licence, maintenance and responsible use
+## 11. Licence, maintenance and responsible use
 
 **Licence:** Apache 2.0 (see `LICENSE`), matching Laya.
 
